@@ -1,0 +1,12 @@
+experiment_type,experiment,instances,num_clusters,state_space_size_mean,classical_budget,qaoa_beat_rate,qaoa_match_exact_rate,mean_qaoa_gap,mean_classical_gap
+qaoa_vs_fixed_strong_classical,feasible_subspace_c6_smoke,2.0,6.0,729.0,,0.0,1.0,0.0,0.0
+qaoa_vs_fixed_strong_classical,feasible_subspace_c10_cvar_narrow,3.0,10.0,59049.0,,0.0,0.6666666666666666,155.2535343041236,0.0
+qaoa_vs_fixed_strong_classical,feasible_subspace_shared_trap_c10,3.0,10.0,59049.0,,0.0,0.0,389.74117765858074,187.89055753219873
+qaoa_vs_fixed_strong_classical,feasible_subspace_shared_trap_c10_uniform_expectation,3.0,10.0,59049.0,,0.3333333333333333,0.0,173.04246454814498,187.89055753219873
+qaoa_vs_fixed_strong_classical,feasible_subspace_shared_trap_c10_uniform,3.0,10.0,59049.0,,0.6666666666666666,0.0,96.06245321837378,187.89055753219873
+qaoa_vs_fixed_strong_classical,feasible_subspace_shared_trap_c10_uniform_n5,5.0,10.0,59049.0,,0.6,0.2,112.33543321943526,168.07684958039536
+qaoa_vs_sampling_budget_sweep,shared_trap_c10_uniform_n5,5.0,10.0,59049.0,128.0,1.0,0.2,112.33543321943526,325.2462172227473
+qaoa_vs_sampling_budget_sweep,shared_trap_c10_uniform_n5,5.0,10.0,59049.0,512.0,1.0,0.2,112.33543321943526,222.79422892049695
+qaoa_vs_sampling_budget_sweep,shared_trap_c10_uniform_n5,5.0,10.0,59049.0,1024.0,1.0,0.2,112.33543321943526,277.86880336559136
+qaoa_vs_sampling_budget_sweep,shared_trap_c10_uniform_n5,5.0,10.0,59049.0,4096.0,0.4,0.2,112.33543321943526,110.58224744013842
+qaoa_vs_sampling_budget_sweep,shared_trap_c10_uniform_n5,5.0,10.0,59049.0,8192.0,0.2,0.2,112.33543321943526,71.86720827321442

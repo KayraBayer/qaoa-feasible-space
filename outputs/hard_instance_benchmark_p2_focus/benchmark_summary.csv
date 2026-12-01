@@ -1,0 +1,2 @@
+instance_id,exact_best_total_cost,best_baseline_method,best_baseline_total_cost,nearest_total_cost,cheap_total_cost,load_aware_total_cost,random0_total_cost,best_qaoa_total_cost,best_qaoa_initial_strategy,best_qaoa_mu,best_qaoa_reps,best_qaoa_exact_probability,qaoa_gap_to_exact,baseline_gap_to_exact,qaoa_beats_best_baseline,nearest_is_trapped
+0,16077.042674341408,cheap,20689.043838438487,,20689.043838438487,,23764.57510974151,18855.42652149344,random0,0.25,2,0.0002963829483069604,2778.3838471520303,4612.001164097079,True,False

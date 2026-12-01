@@ -1,0 +1,4 @@
+instance_id,num_clusters,instance_family,top_k,state_space_size,exact_cost,greedy_best_cost,random_sampling_best_cost,local_search_best_cost,strong_classical_best_cost,qaoa_sample_cost,qaoa_mode_cost,qaoa_exact_probability,qaoa_strategy,qaoa_reps,qaoa_beats_greedy,qaoa_beats_strong_classical,qaoa_matches_exact
+0,10,shared_opening_trap,3,59049,4260.896292429427,4635.392840593027,4467.979590513298,4635.392840593027,4467.979590513298,4635.392840593027,4635.392840593027,1.3187533147601376e-10,nearest,1,False,False,False
+1,10,shared_opening_trap,3,59049,4018.932697807847,4496.3717557734435,4196.2533141046915,4496.3717557734435,4196.2533141046915,4496.3717557734435,4496.3717557734435,1.3253150992004613e-10,nearest,1,False,False,False
+2,10,shared_opening_trap,3,59049,4272.301134587606,4589.5890614341515,4451.568892803487,4589.5890614341515,4451.568892803487,4589.5890614341515,4589.5890614341515,1.3223098046207272e-10,nearest,1,False,False,False

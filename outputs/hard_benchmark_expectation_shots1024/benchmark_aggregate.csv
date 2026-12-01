@@ -1,0 +1,2 @@
+instances,quantum_objective,cvar_alpha,nearest_trap_rate,qaoa_beat_best_baseline_rate,mean_baseline_gap_to_exact,mean_qaoa_gap_to_exact,mean_best_qaoa_exact_probability,mean_qaoa_most_probable_gap_to_exact
+3,expectation,,1.0,0.3333333333333333,164.58895295389084,137.9250431256763,0.009542088298849215,1825.5471420352308

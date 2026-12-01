@@ -1,0 +1,2 @@
+instances,num_clusters,state_space_size_mean,qaoa_beat_greedy_rate,qaoa_beat_strong_classical_rate,qaoa_match_exact_rate,mean_greedy_gap,mean_strong_classical_gap,mean_qaoa_gap,mean_qaoa_exact_probability
+2,6,729.0,1.0,0.0,1.0,206.88756468851443,0.0,0.0,0.03347767447494911

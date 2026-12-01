@@ -1,0 +1,4 @@
+folder,instances,quantum_objective,cvar_alpha,nearest_trap_rate,qaoa_beat_best_baseline_rate,mean_baseline_gap_to_exact,mean_qaoa_gap_to_exact,mean_best_qaoa_exact_probability,mean_qaoa_most_probable_gap_to_exact
+hard_benchmark_expectation_shots1024,3,expectation,,1.0,0.3333333333333333,164.58895295389084,137.9250431256763,0.0095420882988492,1825.5471420352308
+hard_benchmark_cvar_shots1024,3,cvar,0.1,1.0,1.0,164.58895295389084,0.0,0.0286086030007515,164.58895295389084
+hard_benchmark_cvar_shots1024_n5,5,cvar,0.1,0.8,0.8,173.04961685545717,0.0,0.050680902931545,173.04961685545717

@@ -1,0 +1,2 @@
+instances,nearest_trap_rate,qaoa_beat_best_baseline_rate,mean_baseline_gap_to_exact,mean_qaoa_gap_to_exact,mean_best_qaoa_exact_probability
+5,0.8,0.0,173.04961685545715,173.04961685545715,0.19999999999999965

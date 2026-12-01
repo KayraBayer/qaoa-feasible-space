@@ -1,0 +1,4 @@
+folder,instances,trapped_instances,all_instance_beat_rate,trapped_instance_beat_rate,all_instance_match_exact_rate,trapped_match_exact_rate,mean_qaoa_gap_to_exact,mean_baseline_gap_to_exact
+hard_benchmark_expectation_shots1024,3,3,0.3333333333333333,0.3333333333333333,0.3333333333333333,0.3333333333333333,137.9250431256763,164.58895295389084
+hard_benchmark_cvar_shots1024,3,3,1.0,1.0,1.0,1.0,0.0,164.58895295389084
+hard_benchmark_cvar_shots1024_n5,5,4,0.8,1.0,1.0,1.0,0.0,173.04961685545715

@@ -1,0 +1,935 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\title{\textbf{ML-Assisted Load-Aware Feasible-Space CVaR-QAOA\\
+for Reduced Facility Location Instances}}
+
+\author{
+Research Prototype Report\\
+\small Generated from the implemented preprocessing, baseline, and QAOA experiments
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Facility location with load balancing is a useful test bed for near-term
+quantum optimization, but the naive binary formulation grows too quickly for
+statevector simulation or current quantum hardware.  This paper reports a
+classical-to-quantum proof-of-concept pipeline developed for a supply-chain
+facility-location problem.  The pipeline generates synthetic customer and
+facility data, aggregates customers through demand-weighted K-Means, filters
+cluster-facility candidates with nearest-neighbor and machine-learning assisted
+top-$K$ rules, evaluates greedy and load-aware classical baselines, and then
+tests reduced QAOA models.  The first Qiskit implementation uses an explicit
+$x+y$ QUBO with facility-opening variables and assignment variables.  Later
+experiments use an assignment-only feasible-space model and a CVaR objective,
+which avoids most infeasible bitstrings and allows larger reduced instances to
+be simulated.  The preprocessing stage reduces the medium synthetic instance
+from 9030 binary variables to 180 variables.  On designed shared-opening trap
+instances, uniform-start feasible-subspace CVaR-QAOA improves over greedy on
+all five tested instances and over a limited-budget strong classical heuristic
+on three of five instances.  A subsequent audit shows that this advantage
+weakens when the classical sampling budget is increased.  The evidence therefore
+supports an empirical quantum-heuristic signal, not a formal quantum advantage
+claim.
+\end{abstract}
+
+\section{Introduction}
+The facility-location problem asks which facilities should be opened and how
+customer demand should be assigned to them.  It is a simple problem to state,
+but the optimization model becomes large as soon as every customer-facility
+assignment is represented explicitly.  The version studied here also includes a
+load-balancing concern: a solution that is cheap in service distance but places
+nearly all demand on one or two facilities is not operationally attractive.
+
+This project began with a practical question rather than a purely theoretical
+one: can a supply-chain instance be reduced enough that a small QAOA experiment
+is meaningful, while still keeping the main structure of the original
+facility-location problem?  This is aligned with recent interest in quantum
+methods for logistics, supply-chain management, and network routing
+optimization~\cite{phillipson2024logistics,bouchmal2024routing}.  The resulting
+pipeline is deliberately modest.  It
+does not attempt to solve an industrial-scale instance on quantum hardware.
+Instead, it asks whether clustering and candidate filtering can create a
+defensible reduced instance, and whether a feasible-space QAOA variant can
+compete with reasonable classical heuristics on that reduced space.
+
+The work uses QAOA-style variational optimization~\cite{farhi2014qaoa}, but the
+main contribution is not the invention of a new quantum algorithm.  The main
+contribution is the integration and audit trail: preprocessing, machine-learning
+candidate scoring, classical baselines, a Qiskit QUBO experiment, an
+assignment-only QAOA model, a feasible-subspace simulator, and a final
+classical-budget check.  Several early attempts did not produce a useful
+quantum signal.  Those negative results are included because they shaped the
+final design.
+
+For $m$ customers and $n$ facilities, a direct binary model uses one open
+variable per facility and one assignment variable per customer-facility pair:
+\begin{equation}
+N_{\mathrm{base}} = n + mn .
+\end{equation}
+Even a medium synthetic instance with 300 customers and 30 candidate facilities
+already gives 9030 binary variables.  That number is far beyond the small QAOA
+experiments targeted in this prototype.  The reduction strategy is therefore
+central, not just a preprocessing convenience.
+
+\section{Background and Related Work}
+\subsection{Facility Location as a Binary Model}
+Facility-location models usually combine a fixed charge for opening facilities
+with assignment costs between demand points and facilities.  The fixed charge is
+what makes the problem interesting: a facility that is expensive to open can
+still be good if enough demand is assigned to it.  Conversely, a nearby facility
+can be a bad choice if it is opened only for a small amount of demand.  This
+fixed-charge structure is also the reason why purely local assignment rules can
+fail.
+
+The binary formulation used here is intentionally close to the textbook form.
+The $x_j$ variables indicate whether facility $j$ is opened, and the $y_{rj}$
+variables indicate whether demand cluster $r$ is assigned to facility $j$.  The
+main difference from a full facility-location model is that the assignments are
+made over demand clusters and a filtered candidate graph, not all individual
+customers and all facilities.  This makes the model smaller but also introduces
+a modeling risk: if the filtering stage removes a useful edge, the reduced
+optimizer cannot recover it later.
+
+\subsection{QAOA and Constraint Handling}
+QAOA alternates between a cost operator and a mixing operator
+\cite{farhi2014qaoa}.  It is one member of the broader class of variational
+hybrid quantum-classical algorithms~\cite{mcclean2016vqa}, which are often
+discussed as candidates for near-term, noisy quantum devices
+\cite{preskill2018nisq}.  Surveys of QAOA and its variants emphasize that
+encoding, initialization, mixer choice, and objective design are often as
+important as increasing circuit depth~\cite{blekos2023review}.  In the simplest
+unconstrained setting, the mixer is a product of single-qubit $X$ rotations.
+That mixer explores the whole binary hypercube.  For constrained optimization,
+this can be inefficient because most bitstrings may violate the constraints.  A
+common workaround is to add penalty terms to the objective, but penalty terms
+introduce their own tuning problem: too small and infeasible states survive; too
+large and the actual objective is compressed into a small part of the energy
+scale.
+
+The feasible-space approach used in this project follows the idea of
+constraint-preserving mixers~\cite{hadfield2019qaoa}.  It is also close in
+spirit to recent feasible-space variational work for facility-location
+problems~\cite{wang2024facility}.  Instead of asking QAOA to learn feasibility
+through penalties, the mixer is designed so that feasibility is never left.
+This choice was not made for elegance alone.  It was made after the direct
+Qiskit QUBO experiments showed that penalty handling could dominate the small
+instances.
+
+\subsection{CVaR as a Practical Objective}
+Near-term QAOA is often evaluated by the quality of sampled solutions, not only
+by the expected energy.  CVaR objectives are a natural fit for this setting
+\cite{barkoutsos2020cvar}.  They ask whether the lower-cost part of the
+distribution improves, which is closer to how a heuristic optimizer is used in
+practice: run the method, sample candidate solutions, and keep the best decoded
+feasible solution.  In this paper, CVaR is used in that pragmatic sense.  It is
+not claimed to fix the entire optimization problem, but it gives a better
+training signal when good assignments exist in the low-probability tail.
+
+\section{Research Goal and Scope}
+The intended research direction is clustering-assisted, load-aware,
+feasible-space QAOA for facility location and load balancing.  In this stage,
+the goal is narrower:
+\begin{enumerate}
+    \item generate reproducible synthetic supply-chain datasets;
+    \item reduce the direct formulation through clustering and top-$K$ filtering;
+    \item compare several classical reduced-space heuristics;
+    \item build a Qiskit-compatible reduced QUBO for the small instance;
+    \item move toward a feasible-space QAOA model when the direct QUBO becomes
+    too noisy or too constrained by penalties;
+    \item report honestly whether the observed quantum result survives stronger
+    classical checks.
+\end{enumerate}
+
+No custom hardware experiment is claimed.  The quantum results are simulation
+results.  Exact enumeration is used as an audit for reduced instances, not as a
+scalable solver.  This distinction matters: exact enumeration is possible for
+the small reduced spaces considered here, but it would not be a meaningful
+method for the original direct problem.
+
+\section{Synthetic Data Generation}
+\subsection{Datasets}
+The project creates two main synthetic supply-chain datasets and one structured
+hard dataset.  The two original datasets are:
+\begin{itemize}
+    \item \textbf{small\_qaoa\_demo}: small enough for QAOA testing;
+    \item \textbf{medium\_scalability\_demo}: large enough to demonstrate the
+    reduction in variable count.
+\end{itemize}
+In the final project state, the small QAOA dataset uses 30 customers, 6
+candidate facilities, 6 demand clusters, and $K=3$.  The medium scalability
+dataset uses 300 customers, 30 facilities, 30 clusters, and $K=5$.  A structured
+hard instance with 30 customers, 6 facilities, 6 clusters, and $K=3$ is also
+used to stress the classical and quantum baselines.
+
+Customers are generated as two-dimensional points in a $100 \times 100$ region.
+Each customer has a customer identifier, coordinates, demand, and additional
+synthetic service features used by the ML candidate scorer.  Facilities have a
+facility identifier, coordinates, opening cost, and capacity.  All generation is
+seeded for reproducibility.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/small_customers_and_facilities.png}
+\vspace{0.5em}
+\includegraphics[width=\linewidth]{figures/hard_customers_and_facilities.png}
+\caption{Generated customer and facility layouts for the small QAOA dataset
+(top) and the structured hard dataset (bottom).  These plots were used before
+optimization to verify the spatial structure of the synthetic instances.}
+\label{fig:synthetic-layouts}
+\end{figure}
+
+\subsection{Why Synthetic Data Was Used}
+The decision to use synthetic data was intentional.  At this stage the question
+is not whether a particular company's facility network has a better solution.
+The question is whether the reduction and QAOA pipeline behaves coherently under
+controlled conditions.  Synthetic data lets us change the number of customers,
+facilities, clusters, and candidate edges without also changing the data
+cleaning problem.  It also lets us create structured instances where greedy
+decisions are likely to be misleading.
+
+\section{Classical Reduction Pipeline}
+\subsection{Demand-Weighted K-Means}
+Customers are aggregated with demand-weighted K-Means.  The customer coordinates
+are used as features, and customer demand is passed as the sample weight.  This
+means that a high-demand customer pulls the cluster center more strongly than a
+low-demand customer.  This is a simple modeling choice, but it is important for
+facility location: a cluster center should represent demand mass, not just a
+geometric average of points.
+
+The clustering stage follows the standard K-Means family of methods
+\cite{arthur2007kmeans}.  For each cluster $r$, the output table stores
+\texttt{cluster\_id}, center coordinates, total demand $d_r$, and the number of
+customers in the cluster.  After clustering, the assignment model can be written
+over $c$ demand clusters instead of $m$ individual customers:
+\begin{equation}
+N_{\mathrm{clustered}} = n + cn .
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/small_clustered_customers.png}
+\vspace{0.5em}
+\includegraphics[width=\linewidth]{figures/hard_clustered_customers.png}
+\caption{Demand-weighted clustering outputs for the small QAOA dataset (top)
+and structured hard dataset (bottom).  Cluster centers summarize customer demand
+before the reduced optimization model is built.}
+\label{fig:clustered-small-hard}
+\end{figure}
+
+\subsection{Top-$K$ Candidate Graph}
+For each cluster and facility, the Euclidean distance is computed as
+\begin{equation}
+\delta_{rj} = \lVert p_r - f_j \rVert_2,
+\end{equation}
+where $p_r$ is the cluster center and $f_j$ is the facility location.  The basic
+service cost is then
+\begin{equation}
+s_{rj} = d_r \delta_{rj}.
+\end{equation}
+The top-$K$ filtering stage keeps only a small number of candidate facilities
+for each cluster.  After this filtering, the reduced variable count becomes
+\begin{equation}
+N_{\mathrm{reduced}} = n + cK .
+\end{equation}
+
+The nearest top-$K$ rule is easy to justify and works well as a first baseline.
+However, it can miss facilities that are slightly farther away but cheaper to
+open or better matched to demand capacity.  For that reason, the implementation
+also builds an ML-assisted candidate graph.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/small_ml_topk_connections.png}
+\vspace{0.5em}
+\includegraphics[width=\linewidth]{figures/small_nearest_topk_connections.png}
+\caption{Small-dataset candidate graphs used before QAOA: ML-assisted top-$K$
+connections (top) and nearest-distance top-$K$ connections (bottom).  The
+comparison shows how candidate filtering changes the reduced feasible space.}
+\label{fig:small-topk}
+\end{figure}
+
+\subsection{ML-Assisted Candidate Scoring}
+The ML stage constructs one row for every cluster-facility pair.  The feature
+table includes distance, service cost, total demand, average delivery frequency,
+average service priority, opening cost, facility capacity, capacity gap, and
+capacity ratio.  Since no real labels are available, pseudo-labels are generated
+from a load-aware heuristic score.  The score normalizes distance, service cost,
+opening cost, and capacity ratio within each cluster, then combines them with
+priority, frequency, overload depth, and spare capacity terms.
+
+A Random Forest classifier is trained on these pseudo-labels.  This is not
+presented as a production ML model.  It is closer to a learned ranking layer
+that imitates a hand-built heuristic while allowing the candidate graph to be
+based on more than distance alone.  The small and hard datasets obtain an F1
+score of 0.667 in the saved summaries, while the medium dataset obtains 0.500.
+These values are not high enough to claim a strong supervised-learning result,
+but they are sufficient for the limited role used here: generating an alternate
+top-$K$ graph for optimization experiments.
+
+\begin{table}[t]
+\centering
+\caption{Variable-count reduction from preprocessing.}
+\label{tab:reduction}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Dataset & $N_{\rm base}$ & $N_{\rm clustered}$ & $N_{\rm reduced}$ & Red. \\
+\midrule
+Small QAOA & 186 & 42 & 24 & 87.1\% \\
+Medium scalability & 9030 & 930 & 180 & 98.0\% \\
+Structured hard & 186 & 42 & 24 & 87.1\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/medium_customers_and_facilities.png}
+\end{minipage}
+\hfill
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/medium_clustered_customers.png}
+\end{minipage}
+\hfill
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/medium_ml_topk_connections.png}
+\end{minipage}
+\caption{Classical preprocessing artifacts for the medium scalability instance:
+synthetic customers and candidate facilities, demand-weighted clusters, and the
+ML top-$K$ cluster-facility graph.}
+\label{fig:pipeline}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/medium_nearest_topk_connections.png}
+\caption{Nearest-distance top-$K$ graph for the medium scalability dataset.
+This figure complements Fig.~\ref{fig:pipeline} by showing the simpler
+distance-only candidate graph used as a classical comparison point.}
+\label{fig:medium-nearest-topk}
+\end{figure}
+
+\section{Reduced Optimization Model}
+\subsection{Facility-Opening and Assignment Variables}
+The first reduced model uses binary open variables $x_j$ and binary assignment
+variables $y_{rj}$ for allowed top-$K$ edges only.  The objective combines
+service cost, opening cost, an open-facility consistency penalty, and an
+optional load-balancing term:
+\begin{align}
+\min \quad
+& \sum_{(r,j)\in E_K} s_{rj}y_{rj}
+ + \sum_j F_j x_j \nonumber\\
+&+ \lambda \sum_{(r,j)\in E_K} y_{rj}(1-x_j)
+ + \mu \sum_j (L_j - \bar{L}x_j)^2 .
+\label{eq:qubo-objective}
+\end{align}
+Here $F_j$ is the facility opening cost, $E_K$ is the reduced candidate edge
+set, and $L_j=\sum_r d_ry_{rj}$ is the assigned load of facility $j$.  The
+assignment constraint is
+\begin{equation}
+\sum_{j:(r,j)\in E_K} y_{rj}=1 \quad \forall r.
+\label{eq:assignment}
+\end{equation}
+
+The open-facility penalty discourages assignments to closed facilities.  The
+load-balancing term is intentionally simple.  It penalizes deviations from a
+target load $\bar{L}$ and is used as a tunable regularizer rather than as a hard
+capacity model.
+
+\subsection{Qiskit QUBO Experiment}
+The file \texttt{qaoa\_experiment.py} builds this model with Qiskit
+Optimization.  It loads \texttt{clusters.csv}, \texttt{facilities.csv},
+\texttt{ml\_topk\_facilities.csv}, and the greedy ML top-$K$ baseline from the
+small dataset directory.  It defines the $x_j$ and $y_{rj}$ variables, adds the
+assignment equalities, converts the constrained quadratic program to a QUBO, and
+then solves it with a classical eigensolver and QAOA where the installed Qiskit
+stack allows it.
+
+This step is important because it verifies that the reduced Hamiltonian is not
+only a paper formulation.  Hamiltonian encodings are a central language in
+quantum optimization, and the local-Hamiltonian literature also makes clear why
+apparently simple energy models can carry substantial computational complexity
+\cite{kempe2006local,gharibian2015hamiltonian}.  In this prototype, the reduced
+Hamiltonian can be built and passed into the Qiskit optimization stack.  At the
+same time, it exposed a practical problem: penalty-based QUBOs spend much of
+their energy scale enforcing feasibility.  On the small instances, this made
+the experiment useful as a software integration test, but not yet convincing as
+an optimization result.
+
+\subsection{Assignment-Only Representation}
+To reduce the search space further, a second model removes explicit $x_j$
+variables.  Only assignment variables remain.  Facility opening cost is then
+computed after measurement as an OR over assigned clusters:
+\begin{equation}
+F_j \cdot \mathrm{OR}_r(y_{rj}).
+\end{equation}
+The true decoded cost always uses this exact opening-cost rule.  For fast
+statevector search, the Hamiltonian can use an amortized opening-cost surrogate.
+That surrogate is not treated as the final objective; it is used to make the
+search operator practical while the decoded measurement cost remains exact.
+
+The assignment-only model has a useful interpretation for this project.  Once a
+cluster chooses a facility, the facility is open by definition.  Therefore, the
+hard part is not deciding whether $x_j$ should be one; the hard part is finding
+a coordinated assignment pattern that shares opening costs without producing a
+bad service-cost or load profile.
+
+\section{Feasible-Space QAOA}
+\subsection{Why Feasible Space Matters}
+The standard computational basis contains many invalid bitstrings.  For example,
+if a cluster has $K=3$ candidates, a normal binary encoding allows zero, one,
+two, or three selected candidates.  Only the one-hot states are feasible.  A
+penalty QUBO can discourage infeasible states, but this costs energy scale and
+does not prevent the variational circuit from putting probability mass there.
+
+The feasible-space variant follows the alternating-operator view of
+constraint-preserving mixers~\cite{hadfield2019qaoa} and the same motivation as
+feasible-space facility-location variational algorithms~\cite{wang2024facility}.
+It initializes in a feasible assignment and applies a mixer that moves
+probability only inside each cluster's candidate set.  In the full circuit
+picture, this corresponds to pairwise XY-style rotations:
+\begin{equation}
+U_M(\beta)=\prod_r \prod_{a<b}
+\exp\{-i\beta(X_{ra}X_{rb}+Y_{ra}Y_{rb})\}.
+\end{equation}
+Because each cluster remains one-hot, the assignment constraint in
+Eq.~\ref{eq:assignment} is preserved by construction.
+
+\subsection{Feasible-Subspace Simulator}
+The final benchmark does not store the full $2^{cK}$ statevector.  It stores
+only the valid $K^c$ assignment states.  For $c=10$ and $K=3$, this is
+$3^{10}=59049$ states instead of $2^{30}$ binary states.  This is still an
+exponential space, but it is small enough for controlled experiments and much
+closer to the true constrained search space.
+
+The cost phase is diagonal in this feasible basis.  The mixer is implemented as
+cluster-local transitions between candidate choices.  The model is therefore a
+simulation of the constraint-preserving QAOA idea, not merely a random search
+over feasible assignments.
+
+\subsection{CVaR Objective}
+Standard QAOA optimizes the expectation value of the cost Hamiltonian.  In a
+shot-based optimizer, however, the best sampled solution may matter more than
+the mean of the whole distribution.  The project therefore uses CVaR-QAOA,
+which focuses the objective on the low-cost tail of the distribution
+\cite{barkoutsos2020cvar}.  If measured costs are sorted increasingly, the
+lower-tail objective is
+\begin{equation}
+\mathrm{CVaR}_{\alpha}(C) =
+\frac{1}{\alpha}\sum_{z \in \mathrm{tail}_{\alpha}} p(z) C(z).
+\end{equation}
+Most final experiments use $\alpha=0.1$.  This choice is not presented as
+optimal; it is a practical setting that encourages the optimizer to place more
+probability on good low-cost assignments rather than improving the average by a
+small amount everywhere.
+
+\section{Classical Baselines}
+\subsection{Greedy Baselines}
+Three greedy baselines are used in the reduced candidate graph.  The nearest
+baseline assigns every cluster to the closest allowed facility.  The ML top-$K$
+baseline assigns clusters using the ML candidate graph.  The load-aware greedy
+baseline tries to account for facility loads while assigning clusters.  For each
+solution, the decoder computes service cost, opening cost, total cost, facility
+loads, load variance, and overload count.
+
+\begin{table}[t]
+\centering
+\caption{Representative classical baseline costs.}
+\label{tab:classical}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Dataset & ML Top-$K$ & Nearest & Load-aware \\
+\midrule
+Small QAOA & 8154.1 & 8089.8 & 8089.8 \\
+Medium & 80122.6 & 58186.9 & 62909.0 \\
+Structured hard & 16343.9 & 8079.2 & 8079.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The medium dataset is a useful reminder that ML-assisted filtering is not
+automatically better than nearest filtering.  In the saved run, nearest top-$K$
+has lower total cost than the ML top-$K$ greedy solution.  This does not make
+the ML stage useless, but it does limit the claim: the ML scorer is an
+experimental candidate generator, not a validated decision model.
+
+\subsection{Stronger Classical Checks}
+After early QAOA runs, it was clear that comparing only against greedy was too
+weak.  A stronger classical baseline was therefore added.  It takes the best of
+greedy strategies, random feasible sampling, and one-flip local search.  The
+random sampler draws feasible assignments from the same reduced candidate graph.
+The local search starts from greedy assignments and accepts single-cluster moves
+when they improve the decoded true cost.
+
+This baseline is still not the strongest possible classical optimizer.  It is
+not simulated annealing, tabu search, branch-and-bound, or a commercial MIP
+solver.  But it is strong enough to test whether the QAOA signal is merely a
+greedy-baseline artifact.
+
+\subsection{Cost Accounting}
+Every method is decoded through the same cost accounting routine.  This was a
+deliberate implementation rule.  During development it is easy for methods to
+look better simply because they are evaluated with slightly different
+objectives.  To avoid that, the saved summaries report service cost, opening
+cost, total cost, facility loads, load variance, overload count, and feasibility
+status using the same decoder wherever possible.
+
+The total cost used for final comparisons is
+\begin{equation}
+C = \sum_{r} s_{r,a(r)} + \sum_{j \in O(a)} F_j,
+\end{equation}
+where $a(r)$ is the assigned facility for cluster $r$, and $O(a)$ is the set of
+facilities opened by the assignment.  Load variance is computed from the
+facility load vector after decoding.  It is not always included in the final
+optimization objective, but it is reported because a low-cost solution with
+highly concentrated load would be operationally suspicious.
+
+This consistent decoding step also explains why some QAOA experiments use a
+surrogate inside the search Hamiltonian but still report exact decoded costs.
+The surrogate is allowed to guide the search; it is not allowed to redefine the
+reported solution quality.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/small_facility_loads_comparison.png}
+\end{minipage}
+\hfill
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/medium_facility_loads_comparison.png}
+\end{minipage}
+\hfill
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/hard_facility_loads_comparison.png}
+\end{minipage}
+\caption{Facility-load comparisons for the small, medium, and structured hard
+datasets.  These plots were used during baseline development to check whether
+lower-cost assignments also created undesirable load concentration.}
+\label{fig:loads}
+\end{figure*}
+
+\section{Structured Trap Instances}
+\subsection{Motivation}
+Ordinary random synthetic instances often do not expose a clear reason for QAOA
+to help.  If the nearest or cheapest facility decision is already good cluster
+by cluster, then a simple greedy method is hard to beat.  The project therefore
+introduced structured shared-opening trap instances.
+
+In these instances, each cluster has a nearby local facility with a moderate
+opening cost.  There are also shared central facilities.  A single cluster may
+not benefit from moving to a shared facility, because the opening cost must be
+paid for that one move.  Several clusters moving together can be better because
+the opening cost is shared.  This creates a coordination barrier.  One-flip
+local search can get stuck, while a distributional method that explores
+coordinated assignments may occasionally sample the better pattern.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/hard_ml_topk_connections.png}
+\vspace{0.5em}
+\includegraphics[width=\linewidth]{figures/hard_nearest_topk_connections.png}
+\caption{Structured hard-instance candidate graphs.  The ML-assisted graph
+(top) and nearest graph (bottom) expose different reduced neighborhoods before
+the hard instance is passed to the assignment-only and feasible-space tests.}
+\label{fig:hard-topk}
+\end{figure}
+
+\subsection{Why This Is Not Cheating}
+The trap family is not meant to represent every facility-location instance.  It
+is a diagnostic.  If QAOA cannot show any signal even on a coordination-heavy
+reduced instance, then the research direction is probably weak.  If it does show
+a signal there, the next question is whether the signal survives stronger
+classical checks.  That is exactly the audit performed later.
+
+\section{Experimental Path}
+\subsection{Stage 1: Classical Preprocessing}
+The first working stage generated the datasets, saved
+\texttt{customers.csv} and \texttt{facilities.csv}, clustered customers, created
+top-$K$ candidate files, produced plots, computed the variable-count reduction,
+and evaluated greedy baselines.  This stage is stable and reproducible.  It is
+also the strongest practical part of the project: the reduction from 9030 to 180
+variables on the medium instance is clear and does not depend on a quantum
+claim.
+
+\subsection{Stage 2: Qiskit QUBO}
+The next stage built the explicit $x+y$ QUBO with Qiskit Optimization for the
+small dataset only.  This was a real Qiskit modeling test, not a mock
+calculation.  It verified variable creation, assignment constraints,
+QuadraticProgram-to-QUBO conversion, classical exact solving where available,
+and QAOA execution with fixed seeds and COBYLA-style optimization.
+
+The result was useful but not enough.  The direct penalty model was sensitive to
+penalty scaling, and standard QAOA had to search through many invalid or
+penalty-dominated regions.  This motivated the move to feasible-space methods.
+
+\subsection{Stage 3: Assignment-Only QAOA}
+The assignment-only model reduced the number of qubits by removing explicit
+facility-open variables.  It also simplified decoding: every assignment implies
+which facilities are open.  Depth sweeps and different initial states were
+tested.  These runs were important because they showed that better encoding
+helps, but they still did not by themselves establish a reliable improvement
+over stronger classical methods.
+
+\subsection{Stage 4: Feasible-Subspace CVaR-QAOA}
+The final stage used the feasible-subspace simulator, uniform initial states,
+and CVaR.  This was the first configuration that produced a consistent signal
+on the shared-opening trap family.  It beat greedy on all five final trap
+instances and beat the limited-budget strong classical heuristic on three of
+five.
+
+\subsection{What Was Checked During Debugging}
+Several checks were added because early results were too easy to misread.
+First, QAOA output was decoded into opened facilities and cluster assignments,
+not only reported as an objective value.  This caught feasibility and
+interpretation mistakes.  Second, exact enumeration was used on reduced
+instances to compute the true best assignment.  This made it possible to report
+gaps to exact, not just relative improvements over greedy.  Third, the mode of
+the QAOA distribution and the best sampled solution were reported separately.
+This distinction matters: in some runs the most likely bitstring was not the
+best sampled bitstring.
+
+The final audit was added after the first encouraging trap-instance result.  It
+would have been easy to stop at "QAOA beats greedy."  That statement is true for
+the final trap run, but it is not strong enough for a research claim.  The
+classical sampling budget sweep was therefore used as a sanity check.  It showed
+that part of the observed quantum signal is really a limited-budget comparison.
+That is a useful result, but it is a weaker result than formal advantage.
+
+\section{Results}
+\subsection{Reduction Results}
+Table~\ref{tab:reduction} shows the main scalability result.  The medium
+dataset moves from the direct formulation with 9030 binary variables to a
+clustered top-$K$ formulation with 180 variables.  The reduction is
+approximately 98.0\%.  This is the most robust outcome in the project because it
+comes directly from the model structure:
+\begin{equation}
+100\left(1-\frac{N_{\mathrm{reduced}}}{N_{\mathrm{base}}}\right).
+\end{equation}
+
+The reduction is not free.  A top-$K$ graph can remove a facility that would
+have been useful in the full problem.  That is why both nearest and ML-assisted
+filtering were tested, and why the paper does not claim that the reduced
+problem is always equivalent to the original one.
+
+\subsection{QAOA Result on Shared-Opening Traps}
+The strongest quantum result appears on shared-opening trap instances with
+$c=10$, $K=3$, and feasible state space $3^{10}=59049$.  The final run uses a
+uniform-start feasible-subspace CVaR-QAOA configuration with one QAOA layer.  It
+does not always put the optimal state at the highest probability, but the best
+sampled state often improves over the classical heuristic.
+
+\begin{table}[t]
+\centering
+\caption{Feasible-subspace QAOA aggregate on shared-opening trap instances.}
+\label{tab:qaoa-main}
+\small
+\begin{tabular}{lr}
+\toprule
+Metric & Value \\
+\midrule
+Instances & 5 \\
+Clusters $c$ & 10 \\
+Top-$K$ & 3 \\
+Feasible states & 59049 \\
+QAOA beats greedy & 1.00 \\
+QAOA beats strong classical & 0.60 \\
+QAOA matches exact & 0.20 \\
+Mean greedy gap & 361.2 \\
+Mean strong classical gap & 168.1 \\
+Mean QAOA gap & 112.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Instance-level results for the final shared-opening trap run.  Costs
+are decoded true costs, including exact facility opening costs.}
+\label{tab:instance-level}
+\small
+\begin{tabular}{rrrrrrrr}
+\toprule
+Inst. & Exact & Greedy & Strong class. & QAOA sample & QAOA mode & Beats strong & Exact match \\
+\midrule
+0 & 4260.9 & 4635.4 & 4468.0 & 4260.9 & 4312.3 & yes & yes \\
+1 & 4018.9 & 4496.4 & 4196.3 & 4196.3 & 4048.3 & no & no \\
+2 & 4272.3 & 4589.6 & 4451.6 & 4331.5 & 4280.5 & yes & no \\
+3 & 4071.6 & 4455.6 & 4095.5 & 4304.1 & 4194.0 & no & no \\
+4 & 4213.6 & 4466.5 & 4466.5 & 4306.3 & 4306.3 & yes & no \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The instance-level table is useful because the aggregate alone can be
+misleading.  Instance 0 reaches the exact optimum in the best sampled solution.
+Instance 1 has a QAOA mode that is close to the exact optimum, but the sampled
+solution used for comparison equals the strong classical cost.  Instance 3 is a
+clear failure against the strong classical baseline.  This mixture is more
+realistic than a single headline number.
+
+\subsection{Classical Sampling Budget Audit}
+The final check asks whether the QAOA signal survives more classical sampling.
+The QAOA samples are kept fixed, and the random-sampling component of the strong
+classical baseline is increased from 128 to 8192 samples.  The result is shown
+in Table~\ref{tab:budget}.
+
+\begin{table}[t]
+\centering
+\caption{QAOA advantage versus classical random-sampling budget.}
+\label{tab:budget}
+\small
+\begin{tabular}{rrrr}
+\toprule
+Classical samples & Beat rate & QAOA gap & Classical gap \\
+\midrule
+128 & 1.00 & 112.3 & 325.2 \\
+512 & 1.00 & 112.3 & 222.8 \\
+1024 & 1.00 & 112.3 & 277.9 \\
+4096 & 0.40 & 112.3 & 110.6 \\
+8192 & 0.20 & 112.3 & 71.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This audit changes the interpretation of the result.  Against a small classical
+budget, QAOA looks clearly better.  Against a larger classical budget, the
+advantage mostly disappears.  That does not make the QAOA experiment worthless,
+but it does prevent a strong quantum advantage claim.
+
+\section{Discussion}
+\subsection{What Worked}
+The most reliable part of the project is the preprocessing pipeline.  It creates
+clean input files, gives visual checks, computes a transparent variable-count
+reduction, and produces classical baselines.  This is a useful foundation even
+without the quantum layer.
+
+The second useful result is the feasible-space encoding.  Moving from a penalty
+QUBO to a one-hot-preserving search space made the QAOA experiments easier to
+interpret.  Every sampled state is feasible by construction, so the comparison
+can focus on cost rather than feasibility repair.
+
+The third useful result is the CVaR objective.  In these experiments, the best
+sampled solution is often more informative than the most probable solution.
+CVaR matches that use case better than pure expectation minimization.
+
+\subsection{What Did Not Work Well}
+The ML candidate scorer did not consistently beat nearest-distance filtering.
+It is useful as a flexible candidate generator, but it should not be presented
+as a proven improvement.  A real version would need real labels, better
+validation, and possibly ranking losses rather than a simple classifier trained
+on pseudo-labels.
+
+The direct Qiskit QUBO was also not the final answer.  It was necessary for
+integration, but penalty scaling and infeasible-state probability made it a poor
+place to make an optimization claim.  The assignment-only and feasible-space
+models were developed because of that limitation.
+
+Finally, the classical audit shows that the QAOA advantage is budget-dependent.
+This is the most important limitation.  A claim that disappears when the
+classical baseline is strengthened should be reported as a heuristic signal, not
+as evidence of asymptotic quantum superiority.
+
+\subsection{Interpretation of the Quantum Result}
+The fairest statement is the following: on a designed reduced instance family
+with a coordination barrier, feasible-subspace CVaR-QAOA can sample better
+solutions than greedy and some limited-budget classical heuristics.  The result
+is interesting because it appears in exactly the kind of setting where
+single-move local search can struggle.  It is not enough to prove quantum
+advantage, because stronger classical sampling closes much of the gap.
+
+This interpretation is more conservative than the initial research goal, but it
+is also more useful.  It tells us where the method has a signal, where it is
+fragile, and what must be improved before a stronger claim could be defended.
+
+\subsection{Why the Result Is Still Useful}
+A negative or qualified result can still move the project forward.  The
+prototype identifies a specific place where QAOA-like sampling can look
+promising: reduced, feasible, coordination-heavy assignment spaces.  It also
+identifies places where the current version is weak: pseudo-labeled ML
+filtering, penalty QUBOs, and comparisons against insufficient classical
+budgets.  That is enough to define the next experimental cycle.
+
+From a practical research perspective, the project now has a working benchmark
+loop.  A new mixer, initializer, CVaR level, local-search baseline, or candidate
+scoring rule can be added and evaluated against the same saved CSV structure.
+This matters because much of the early time was spent simply making the
+pipeline auditable.  Future improvements can now be measured against the same
+cost decoder and the same classical-budget checks.
+
+\section{Reproducibility and Implementation Notes}
+The project is organized as small Python modules rather than one large script.
+The main preprocessing run is handled by \texttt{main.py}.  Data generation,
+clustering, feature engineering, ML scoring, top-$K$ filtering, plotting, and
+baselines are separated into their own files.  QAOA experiments are separated
+into \texttt{qaoa\_experiment.py}, \texttt{assignment\_only\_qaoa.py},
+\texttt{feasible\_subspace\_benchmark.py}, and
+\texttt{classical\_budget\_audit.py}.
+
+The generated outputs are saved as CSV files and PNG plots.  This is helpful for
+debugging because every stage can be inspected independently.  For example, the
+candidate graph can be checked before QAOA is run, and the decoded facility
+loads can be checked after each baseline or quantum experiment.
+
+The Qiskit script includes explicit package-import checks and installation
+hints.  This was necessary because Qiskit APIs change over time, especially
+around primitives and optimization wrappers.  The code therefore treats import
+errors as a user-facing setup issue rather than failing silently.
+
+\section{Limitations}
+Several limitations remain.  First, all quantum experiments are simulations.
+No noisy hardware results are reported.  Second, the largest QAOA-relevant
+instances are still small after reduction.  Third, the ML candidate scorer is
+trained on pseudo-labels rather than real operational decisions.  Fourth, exact
+enumeration is used for auditing reduced instances, which is acceptable for a
+prototype but not scalable.  Fifth, the structured trap family is deliberately
+designed to create coordination barriers; it should be supplemented with more
+natural instance distributions.
+
+There is also a modeling limitation in the assignment-only Hamiltonian.  The
+search Hamiltonian can use an amortized opening-cost surrogate, while decoded
+costs use exact opening costs.  This is reasonable for experimentation, but a
+more rigorous future model should encode the opening-cost OR relation directly
+or use a better low-order approximation.
+
+\subsection{Threats to Validity}
+The main internal validity threat is implementation bias in the designed trap
+instances.  Since the instance family was built to expose coordination barriers,
+it may favor methods that spread probability over coordinated moves.  The audit
+partly addresses this by strengthening the classical baseline, but it does not
+replace testing on broader instance families.
+
+The main external validity threat is scale.  The medium dataset demonstrates
+preprocessing reduction, not quantum optimization at medium scale.  The actual
+QAOA-relevant experiments are much smaller after reduction.  It would be
+misleading to imply that the current quantum method solves the 300-customer
+instance directly.
+
+The main construct validity threat is the phrase "advantage."  In this report,
+the word is used carefully.  "QAOA beats a baseline" means a finite experiment
+beat a specific baseline under a specific sampling budget.  It does not imply
+asymptotic quantum advantage, hardware advantage, or superiority over all
+classical methods.
+
+\section{Future Work}
+The next step is not simply to add more QAOA layers.  A better plan is to
+improve both sides of the comparison.  On the quantum side, the project should
+test multi-angle QAOA, better parameter initialization, parameter transfer
+between related instances, recursive QAOA-style pruning, and hardware-aware
+noise models.  On the classical side, it should add simulated annealing, tabu
+search, MIP baselines, and larger local-search neighborhoods.  The point is to
+find out whether the quantum signal survives against baselines that a skeptical
+reader would consider fair.
+
+The ML part also needs work.  Candidate filtering could be reframed as a ranking
+problem rather than a classification problem.  The model could be trained on
+labels generated by exact or MIP solutions for small instances, then tested on
+larger reduced instances.  This would make the term ML-assisted more meaningful
+than the current pseudo-label approach.
+
+Finally, the reduction itself should be stress-tested.  Different cluster counts
+and top-$K$ values can change the answer.  A future paper should report
+sensitivity curves for $c$, $K$, load-balance weight, and CVaR level.  That
+would make the tradeoff between scalability and solution quality much clearer.
+
+\section{Conclusion}
+This project implements a complete classical preprocessing and simulated QAOA
+pipeline for reduced facility-location instances.  The preprocessing stage
+achieves large binary-variable reductions, especially on the medium dataset
+where the model moves from 9030 direct variables to 180 reduced variables.  The
+Qiskit QUBO experiment verifies that the reduced model can be passed into the
+standard quantum-optimization stack, but the more useful quantum experiments
+come from the assignment-only feasible-space formulation.
+
+The strongest result is an empirical signal on shared-opening trap instances:
+uniform-start feasible-subspace CVaR-QAOA beats greedy on all five final
+instances and beats a limited-budget strong classical heuristic on three of
+five.  The same result weakens under a larger classical sampling budget, so it
+should not be called a formal quantum advantage.  The defensible conclusion is
+more modest and more precise: clustering-assisted feasible-space CVaR-QAOA is a
+promising reduced-instance heuristic for coordination-heavy facility-location
+cases, but it needs stronger baselines, more instance families, and hardware or
+noise-aware testing before stronger claims can be made.
+
+\begin{thebibliography}{99}
+
+\bibitem{farhi2014qaoa}
+E. Farhi, J. Goldstone, and S. Gutmann, ``A Quantum Approximate Optimization
+Algorithm,'' arXiv:1411.4028, 2014.
+
+\bibitem{blekos2023review}
+K. Blekos, D. Brand, A. Ceschini, C.-H. Chou, R.-H. Li, K. Pandya, and
+A. Summer, ``A Review on Quantum Approximate Optimization Algorithm and its
+Variants,'' arXiv:2306.09198, 2023.
+
+\bibitem{wang2024facility}
+S.-S. Wang, H.-L. Liu, Y.-M. Li, F. Gao, S.-J. Qin, and Q.-Y. Wen,
+``Variational Quantum Algorithm-Preserving Feasible Space for Solving the
+Uncapacitated Facility Location Problem,'' arXiv:2312.06922, 2024.
+
+\bibitem{bouchmal2024routing}
+O. Bouchmal, B. Cimoli, R. Stabile, J. J. V. Olmos, and I. Tafur Monroy,
+``Quantum Approximate Optimization Algorithm for Routing Optimization in 6G
+Optical Networks,'' 2024.
+
+\bibitem{phillipson2024logistics}
+F. Phillipson, ``Quantum Computing in Logistics and Supply Chain Management:
+An Overview,'' arXiv:2402.17520, 2024.
+
+\bibitem{hadfield2019qaoa}
+S. Hadfield, Z. Wang, B. O'Gorman, E. G. Rieffel, D. Venturelli, and R. Biswas,
+``From the Quantum Approximate Optimization Algorithm to a Quantum Alternating
+Operator Ansatz,'' \emph{Algorithms}, vol. 12, no. 2, p. 34, 2019.
+
+\bibitem{preskill2018nisq}
+J. Preskill, ``Quantum Computing in the NISQ Era and Beyond,'' \emph{Quantum},
+vol. 2, p. 79, 2018.
+
+\bibitem{mcclean2016vqa}
+J. R. McClean, J. Romero, R. Babbush, and A. Aspuru-Guzik, ``The Theory of
+Variational Hybrid Quantum-Classical Algorithms,'' \emph{New Journal of
+Physics}, vol. 18, p. 023023, 2016.
+
+\bibitem{gharibian2015hamiltonian}
+S. Gharibian, Y. Huang, Z. Landau, and S. W. Shin, ``Quantum Hamiltonian
+Complexity,'' \emph{Foundations and Trends in Theoretical Computer Science},
+vol. 10, no. 3, pp. 159--282, 2015.
+
+\bibitem{kempe2006local}
+J. Kempe, A. Kitaev, and O. Regev, ``The Complexity of the Local Hamiltonian
+Problem,'' \emph{SIAM Journal on Computing}, vol. 35, no. 5, pp. 1070--1097,
+2006.
+
+\bibitem{barkoutsos2020cvar}
+P. K. Barkoutsos, G. Nannicini, A. Robert, I. Tavernelli, and S. Woerner,
+``Improving Variational Quantum Optimization using CVaR,'' \emph{Quantum},
+vol. 4, p. 256, 2020.
+
+\bibitem{arthur2007kmeans}
+D. Arthur and S. Vassilvitskii, ``k-means++: The Advantages of Careful
+Seeding,'' in \emph{Proceedings of the Eighteenth Annual ACM-SIAM Symposium on
+Discrete Algorithms}, pp. 1027--1035, 2007.
+
+\end{thebibliography}
+
+\end{document}

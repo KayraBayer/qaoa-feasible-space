@@ -1,0 +1,2 @@
+method,total_service_cost,total_opening_cost,total_cost,load_variance,overloaded_facilities,number_open_facilities
+nearest_topk,51399.874611381696,6787.0,58186.874611381696,16731.912222222225,5,22

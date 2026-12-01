@@ -1,0 +1,3 @@
+method,objective_value,total_service_cost,total_opening_cost,total_cost,load_variance,feasible,opened_facilities,surrogate_expectation,most_probable_probability,exact_best_probability,optimizer_success,optimizer_evaluations,angles,instance_id,initial_strategy,mu,reps
+qaoa_custom_optimizer,31501.73971832423,17051.72278501367,5705.0,22756.72278501367,9321.472222222223,True,0 1 5,31501.73971832423,0.07495563856309241,0.0003414039993661972,False,25,1.1875 0.563203 1.24528 0.0200126,0,cheap,0.25,2
+qaoa_custom_optimizer,28560.70743639845,9871.426521493438,8984.0,18855.42652149344,2422.472222222222,True,1 2 3 4 5,28560.70743639845,0.07911064277166839,0.0002963829483069604,False,25,0.359489 -0.514175 0.762396 -1.16072,0,random0,0.25,2

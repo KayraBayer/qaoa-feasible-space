@@ -1,0 +1,4 @@
+dataset,num_customers,num_facilities,num_clusters,K,N_base,N_clustered,N_reduced,percentage_reduction,ml_topk_greedy_total_cost,nearest_topk_greedy_total_cost,load_aware_ml_topk_greedy_total_cost,ml_topk_load_variance,nearest_topk_load_variance,load_aware_ml_topk_load_variance,ml_topk_overloaded_facilities,nearest_topk_overloaded_facilities,load_aware_ml_topk_overloaded_facilities,ml_model_f1_score
+small_qaoa_demo,30,6,6,3,186,42,24,87.09677419354838,8154.1200102360135,8089.83601157957,8089.83601157957,2657.3333333333335,1897.3333333333333,1897.3333333333333,0,0,0,0.6666666666666666
+medium_scalability_demo,300,30,30,5,9030,930,180,98.00664451827242,80122.55639705372,58186.874611381696,62909.002420810546,100945.64555555554,16731.912222222225,19913.445555555558,6,5,1,0.5
+qaoa_hard_demo,30,6,6,3,186,42,24,87.09677419354838,16343.856009403764,8079.157618864692,8079.157618864692,14458.333333333334,25.0,25.0,0,0,0,0.6666666666666666

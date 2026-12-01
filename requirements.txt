@@ -1,0 +1,8 @@
+pandas
+numpy
+scikit-learn
+matplotlib
+qiskit
+qiskit-optimization
+qiskit-aer
+qiskit-algorithms

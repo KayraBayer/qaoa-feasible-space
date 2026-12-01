@@ -1,0 +1,2 @@
+method,total_service_cost,total_opening_cost,total_cost,load_variance,overloaded_facilities,number_open_facilities
+ml_topk,16103.856009403764,240.0,16343.856009403764,14458.333333333334,0,2

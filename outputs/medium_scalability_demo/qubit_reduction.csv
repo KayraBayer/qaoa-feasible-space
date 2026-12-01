@@ -1,0 +1,2 @@
+dataset,m,n,c,K,N_base,N_clustered,N_reduced_ml_topk,reduction_percentage
+medium_scalability_demo,300,30,30,5,9030,930,180,98.00664451827242

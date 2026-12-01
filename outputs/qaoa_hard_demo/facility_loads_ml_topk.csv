@@ -1,0 +1,7 @@
+facility_id,capacity,load,is_open,unused_capacity,utilization,is_overloaded
+0,115,0.0,False,115.0,0.0,False
+1,115,0.0,False,115.0,0.0,False
+2,115,0.0,False,115.0,0.0,False
+3,115,0.0,False,115.0,0.0,False
+4,320,250.0,True,70.0,0.78125,False
+5,320,260.0,True,60.0,0.8125,False

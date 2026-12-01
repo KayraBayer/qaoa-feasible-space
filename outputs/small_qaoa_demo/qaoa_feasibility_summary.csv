@@ -1,0 +1,3 @@
+qaoa_family,raw_runs,raw_feasible_runs,raw_feasibility_ratio,best_raw_feasible_method,best_raw_feasible_total_cost,best_repaired_feasible_total_cost
+standard,1,0,0.0,,,13738.1513109406
+feasible_xy,24,24,1.0,qaoa_feasible_xy_mu1p0_nearest_balanced_0p4_0p2_p1_raw,8089.83601157957,8089.83601157957

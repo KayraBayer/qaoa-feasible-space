@@ -1,0 +1,3 @@
+selection_method,K,average_distance,average_service_cost,average_capacity_gap,overloaded_candidate_pairs,overlap_ratio_between_methods
+ml_topk,3,36.36497468384528,3471.464101879666,233.44444444444446,0,0.7777777777777778
+nearest_topk,3,30.202772650765603,2747.6270630913377,243.22222222222223,0,0.7777777777777778

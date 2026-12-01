@@ -1,0 +1,7 @@
+facility_id,capacity,load,method,is_open,unused_capacity,utilization,is_overloaded
+0,115,80.0,exact_feasible_240,True,35.0,0.6956521739130435,False
+1,115,92.0,exact_feasible_240,True,23.0,0.8,False
+2,115,86.0,exact_feasible_240,True,29.0,0.7478260869565218,False
+3,115,90.0,exact_feasible_240,True,25.0,0.782608695652174,False
+4,320,78.0,exact_feasible_240,True,242.0,0.24375,False
+5,320,84.0,exact_feasible_240,True,236.0,0.2625,False

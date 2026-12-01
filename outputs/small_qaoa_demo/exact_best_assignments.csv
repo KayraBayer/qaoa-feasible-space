@@ -1,0 +1,7 @@
+cluster_id,facility_id,service_cost,total_demand,method
+0,5,1203.9776146805405,107.0,exact_feasible_1
+1,0,1642.4467417565584,160.0,exact_feasible_1
+2,3,466.91686817328247,60.0,exact_feasible_1
+3,4,1591.6727793859045,113.0,exact_feasible_1
+4,1,493.7606071471816,44.0,exact_feasible_1
+5,2,794.061400436102,38.0,exact_feasible_1

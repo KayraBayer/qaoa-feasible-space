@@ -1,0 +1,7 @@
+folder,instances,num_clusters,instance_family,state_space_size_mean,qaoa_beat_greedy_rate,qaoa_beat_strong_classical_rate,qaoa_match_exact_rate,mean_greedy_gap,mean_strong_classical_gap,mean_qaoa_gap,mean_qaoa_exact_probability
+feasible_subspace_c6_smoke,2.0,6.0,,729.0,1.0,0.0,1.0,206.88756468851443,0.0,0.0,0.0334776744749491
+feasible_subspace_c10_cvar_narrow,3.0,10.0,,59049.0,1.0,0.0,0.6666666666666666,1494.2072536932694,0.0,155.2535343041236,0.0010143955629826
+feasible_subspace_shared_trap_c10,3.0,10.0,shared_opening_trap,59049.0,0.0,0.0,0.0,389.74117765858074,187.89055753219873,389.74117765858074,1.322126072860442e-10
+feasible_subspace_shared_trap_c10_uniform_expectation,3.0,10.0,shared_opening_trap,59049.0,1.0,0.3333333333333333,0.0,389.74117765858074,187.89055753219873,173.04246454814498,6.198314370351794e-05
+feasible_subspace_shared_trap_c10_uniform,3.0,10.0,shared_opening_trap,59049.0,1.0,0.6666666666666666,0.0,389.74117765858074,187.89055753219873,96.06245321837378,0.0002926412356912
+feasible_subspace_shared_trap_c10_uniform_n5,5.0,10.0,shared_opening_trap,59049.0,1.0,0.6,0.2,361.2249877783795,168.07684958039536,112.33543321943526,0.0002832825873543

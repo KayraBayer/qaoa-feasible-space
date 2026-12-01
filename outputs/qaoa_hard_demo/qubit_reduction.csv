@@ -1,0 +1,2 @@
+dataset,m,n,c,K,N_base,N_clustered,N_reduced_ml_topk,reduction_percentage
+qaoa_hard_demo,30,6,6,3,186,42,24,87.09677419354838
